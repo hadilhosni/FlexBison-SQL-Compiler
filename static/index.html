@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SQL Compass</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <div class="bg-orb orb-one"></div>
+    <div class="bg-orb orb-two"></div>
+    <main class="shell">
+      <section class="hero card">
+        <div>
+          <p class="eyebrow">Mini compilateur SQL</p>
+          <h1>Analysez, corrigez et traduisez vos requêtes avec style.</h1>
+          <p class="lead">Une interface claire, elegante et rapide pour tester votre compilateur SQL simplifie, traduire une phrase en SQL et obtenir de l'aide instantanement.</p>
+        </div>
+        <div class="hero-stats">
+          <div>
+            <span id="statTokens">0</span>
+            <small>tokens</small>
+          </div>
+          <div>
+            <span id="statErrors">0</span>
+            <small>erreurs</small>
+          </div>
+          <div>
+            <span id="statState">Ready</span>
+            <small>etat</small>
+          </div>
+        </div>
+      </section>
+
+      <section class="workspace workspace-dual">
+        <!-- Colonne 1: Analyse SQL -->
+        <div class="card panel">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Analyse SQL</p>
+              <h2>Testez vos requêtes</h2>
+            </div>
+            <div class="chip-row">
+              <button class="chip" data-sample="SELECT name, email FROM users WHERE age &gt;= 18;">SELECT</button>
+              <button class="chip" data-sample="INSERT INTO users (name, email) VALUES (&apos;Sara&apos;, &apos;sara@mail.com&apos;);">INSERT</button>
+              <button class="chip" data-sample="UPDATE users SET status = &apos;active&apos; WHERE id = 10;">UPDATE</button>
+              <button class="chip" data-sample="DELETE FROM users WHERE id = 7;">DELETE</button>
+              <button class="chip" data-sample="CREATE TABLE users (id INT PRIMARY KEY, name VARCHAR(100), email VARCHAR(100));">CREATE</button>
+              <button class="chip" data-sample="DROP TABLE users;">DROP</button>
+              <button class="chip" data-sample="ALTER TABLE users ADD COLUMN age INT;">ALTER</button>
+            </div>
+          </div>
+
+          <textarea id="sqlInput" spellcheck="false" placeholder="Écrivez votre requête SQL ici..."></textarea>
+
+          <div class="action-row">
+            <button id="analyzeBtn" class="primary-btn">Analyser</button>
+            <button id="clearBtn" class="ghost-btn">Effacer</button>
+            <button id="voiceBtn" class="ghost-btn">Micro</button>
+          </div>
+
+          <div class="result-section">
+            <article class="result-card">
+              <h3>📊 Résultats</h3>
+              <pre id="analysisOutput">Aucune analyse pour le moment.</pre>
+            </article>
+            <article class="result-card">
+              <h3>🔤 Tokens</h3>
+              <pre id="tokenOutput">[]</pre>
+            </article>
+          </div>
+        </div>
+
+        <!-- Colonne 2: Traducteur NL2SQL -->
+        <div class="card panel">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Traducteur IA</p>
+              <h2>Français → SQL</h2>
+            </div>
+          </div>
+          
+          <textarea id="nlInput" spellcheck="false" placeholder="Décrivez votre requête en français...&#10;Exemples:&#10;• Affiche tous les utilisateurs&#10;• Liste les produits avec prix > 100&#10;• Compte les clients&#10;• Supprime les commandes du 2024"></textarea>
+          
+          <div class="action-row">
+            <button id="translateBtn" class="primary-btn">Traduire en SQL</button>
+            <button id="voiceFrBtn" class="ghost-btn">Micro 🎤</button>
+          </div>
+
+          <div class="result-section">
+            <article class="result-card">
+              <h3>💾 SQL Généré</h3>
+              <pre id="translationOutput">Aucune traduction pour le moment.</pre>
+            </article>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Chatbot flotante -->
+    <button class="floating-chat-btn" id="floatingChatBtn">💬</button>
+    
+    <div class="floating-chat-panel" id="floatingChatPanel" style="display: none;">
+      <div class="chat-panel-header">
+        <h3>Assistant SQL Compass</h3>
+        <button class="chat-panel-close" id="closeFloatingChat">✕</button>
+      </div>
+      <div class="chat-messages" id="floatingChatMessages">
+        <div class="chat-message bot">
+          <div class="chat-message-content">
+            👋 Bonjour! Je suis votre assistant SQL. 
+            <br/><br/>
+            <strong>Je peux vous aider avec:</strong>
+            <br/>• Analyser vos requêtes SQL
+            <br/>• Expliquer la structure SQL
+            <br/>• Suggérer des optimisations
+            <br/>• Traduire en SQL depuis le français
+            <br/>• Corriger vos erreurs de syntaxe
+            <br/><br/>
+            Posez-moi vos questions!
+          </div>
+        </div>
+      </div>
+      <div class="chat-input-row">
+        <input type="text" id="floatingChatInput" placeholder="Posez votre question SQL..." />
+        <button class="chat-send-btn" id="floatingChatSendBtn">→</button>
+      </div>
+    </div>
+
+    <script src="/static/app.js"></script>
+  </body>
+</html>
