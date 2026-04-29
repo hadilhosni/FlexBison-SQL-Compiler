@@ -1,10 +1,20 @@
 // ========== SQL ANALYSIS SECTION ==========
+console.log("🚀 Script app.js chargé");
 const sqlInput = document.getElementById("sqlInput");
 const analysisOutput = document.getElementById("analysisOutput");
 const tokenOutput = document.getElementById("tokenOutput");
 const statTokens = document.getElementById("statTokens");
 const statErrors = document.getElementById("statErrors");
 const statState = document.getElementById("statState");
+
+console.log("✅ Éléments HTML trouvés:", {
+  sqlInput: !!sqlInput,
+  analysisOutput: !!analysisOutput,
+  tokenOutput: !!tokenOutput,
+  statTokens: !!statTokens,
+  statErrors: !!statErrors,
+  statState: !!statState
+});
 
 const setStatus = (label, type = "default") => {
   statState.textContent = label;
@@ -204,74 +214,126 @@ const activateVoiceRecognition = (inputElement, onTranscript) => {
   
   if (!SpeechRecognition) {
     setStatus("Microphone non supporté par ce navigateur", "error");
+    console.error("❌ SpeechRecognition API non disponible");
     alert("❌ Votre navigateur ne supporte pas la reconnaissance vocale.\n\nUtilisez Chrome, Edge, Safari ou un navigateur basé sur Chromium.");
     return;
   }
 
-  const recognition = new SpeechRecognition();
-  recognition.lang = "fr-FR";
-  recognition.interimResults = false;
-  recognition.maxAlternatives = 1;
-  recognition.continuous = false;
+  console.log("✅ SpeechRecognition API détectée");
   
-  setStatus("🎤 Écoute en cours...");
-  inputElement.disabled = true;
-
-  recognition.onstart = () => {
-    setStatus("🎤 Microphone actif...");
-  };
-
-  recognition.onresult = (event) => {
-    const transcript = event.results[0][0].transcript;
-    inputElement.value = transcript;
-    setStatus("✓ Voix reconnue", "success");
-    onTranscript(transcript);
-  };
-
-  recognition.onerror = (event) => {
-    console.error("Erreur vocale:", event.error);
-    let errorMsg = "Erreur microphone";
+  try {
+    const recognition = new SpeechRecognition();
+    recognition.lang = "fr-FR";
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    recognition.continuous = false;
     
-    switch(event.error) {
-      case "network":
-        errorMsg = "Erreur réseau - Vérifiez votre connexion";
-        break;
-      case "no-speech":
-        errorMsg = "Pas de parole détectée - Réessayez";
-        break;
-      case "audio-capture":
-        errorMsg = "Microphone non trouvé - Vérifiez les permissions";
-        break;
-      case "not-allowed":
-        errorMsg = "Accès microphone refusé - Autorisez l'accès";
-        break;
-    }
+    console.log("🎤 Démarrage de la reconnaissance vocale...");
+    setStatus("🎤 Écoute en cours...");
+    inputElement.disabled = true;
+
+    recognition.onstart = () => {
+      console.log("✅ Microphone activé");
+      setStatus("🎤 Microphone actif... Parlez maintenant!");
+    };
+
+    recognition.onresult = (event) => {
+      console.log("📝 Résultat reçu:", event.results);
+      if (event.results && event.results.length > 0) {
+        const transcript = event.results[0][0].transcript;
+        const confidence = (event.results[0][0].confidence * 100).toFixed(2);
+        console.log(`✅ Texte reconnu: "${transcript}" (confiance: ${confidence}%)`);
+        inputElement.value = transcript;
+        setStatus(`✓ Voix reconnue (${confidence}% confiance)`, "success");
+        onTranscript(transcript);
+      } else {
+        console.warn("⚠️ Aucun résultat dans les résultats");
+      }
+    };
+
+    recognition.onerror = (event) => {
+      console.error("❌ Erreur de reconnaissance vocale:", event.error);
+      let errorMsg = "Erreur microphone";
+      let helpMsg = "";
+      
+      switch(event.error) {
+        case "network":
+          errorMsg = "Erreur réseau";
+          helpMsg = "Vérifiez votre connexion Internet";
+          break;
+        case "no-speech":
+          errorMsg = "Pas de parole détectée";
+          helpMsg = "Parlez plus fort ou plus près du microphone";
+          break;
+        case "audio-capture":
+          errorMsg = "Microphone non trouvé";
+          helpMsg = "Vérifiez que le microphone est connecté et autorisé";
+          break;
+        case "not-allowed":
+          errorMsg = "Accès microphone refusé";
+          helpMsg = "Autorisez le microphone dans les paramètres de votre navigateur";
+          break;
+        case "service-not-allowed":
+          errorMsg = "Service non autorisé";
+          helpMsg = "Vérifiez les paramètres de reconnaissance vocale";
+          break;
+        default:
+          errorMsg = event.error || "Erreur inconnue";
+      }
+      
+      const fullMsg = helpMsg ? `${errorMsg} - ${helpMsg}` : errorMsg;
+      console.error(`Erreur détectée: ${fullMsg}`);
+      setStatus(fullMsg, "error");
+    };
     
-    setStatus(errorMsg, "error");
-  };
-  
-  recognition.onend = () => {
+    recognition.onend = () => {
+      console.log("🔚 Reconnaissance vocale terminée");
+      inputElement.disabled = false;
+      setStatus("Prêt");
+    };
+    
+    recognition.start();
+    console.log("🚀 Reconnaissance vocale lancée");
+  } catch (error) {
+    console.error("❌ Erreur lors du démarrage de la reconnaissance vocale:", error);
+    setStatus(`Erreur: ${error.message}`, "error");
     inputElement.disabled = false;
-    setStatus("Prêt");
-  };
-  
-  recognition.start();
+  }
 };
 
 // Bouton Voice SQL
-document.getElementById("voiceBtn").addEventListener("click", () => {
-  activateVoiceRecognition(sqlInput, (transcript) => {
-    // La requête est déjà insérée dans l'input
-  });
-});
-
-// Bouton Voice Français
-if (document.getElementById("voiceFrBtn")) {
-  document.getElementById("voiceFrBtn").addEventListener("click", () => {
-    activateVoiceRecognition(document.getElementById("nlInput"), (transcript) => {
-      // La phrase est déjà insérée dans l'input
+const voiceBtnElement = document.getElementById("voiceBtn");
+if (voiceBtnElement) {
+  console.log("✅ Bouton voiceBtn trouvé");
+  voiceBtnElement.addEventListener("click", () => {
+    console.log("🎯 Bouton voiceBtn cliqué");
+    activateVoiceRecognition(sqlInput, (transcript) => {
+      console.log("📝 Transcript reçu:", transcript);
+      // La requête est déjà insérée dans l'input
     });
   });
+} else {
+  console.error("❌ Bouton voiceBtn NOT FOUND");
+}
+
+// Bouton Voice Français
+const voiceFrBtnElement = document.getElementById("voiceFrBtn");
+if (voiceFrBtnElement) {
+  console.log("✅ Bouton voiceFrBtn trouvé");
+  const nlInput = document.getElementById("nlInput");
+  if (nlInput) {
+    voiceFrBtnElement.addEventListener("click", () => {
+      console.log("🎯 Bouton voiceFrBtn cliqué");
+      activateVoiceRecognition(nlInput, (transcript) => {
+        console.log("📝 Transcript FR reçu:", transcript);
+        // La phrase est déjà insérée dans l'input
+      });
+    });
+  } else {
+    console.error("❌ nlInput NOT FOUND");
+  }
+} else {
+  console.error("❌ Bouton voiceFrBtn NOT FOUND");
 }
 
 // ========== NL TO SQL TRANSLATION ==========

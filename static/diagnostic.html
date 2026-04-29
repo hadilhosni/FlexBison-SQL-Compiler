@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Diagnostic Microphone</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 30px;
+        }
+        h1 { color: #667eea; margin-bottom: 10px; }
+        .subtitle { color: #666; margin-bottom: 30px; }
+        .section {
+            margin-bottom: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+        .section h2 { color: #333; margin-bottom: 15px; font-size: 18px; }
+        .check-item {
+            display: flex;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid #eee;
+        }
+        .check-item:last-child { border-bottom: none; }
+        .check-icon {
+            width: 24px;
+            height: 24px;
+            margin-right: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            border-radius: 50%;
+        }
+        .check-icon.ok { background: #d4edda; color: #28a745; }
+        .check-icon.error { background: #f8d7da; color: #dc3545; }
+        .check-icon.warning { background: #fff3cd; color: #ffc107; }
+        .check-item label { margin: 0; cursor: pointer; flex: 1; }
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+        .btn-primary:hover { background: #764ba2; }
+        .btn-primary:disabled { background: #ccc; cursor: not-allowed; }
+        .logs {
+            background: #1e1e1e;
+            color: #00ff00;
+            padding: 15px;
+            border-radius: 5px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+            margin-top: 15px;
+        }
+        .log-entry { margin: 5px 0; }
+        .log-success { color: #00ff00; }
+        .log-error { color: #ff6b6b; }
+        .log-warning { color: #ffc107; }
+        .log-info { color: #00bfff; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔧 Diagnostic Microphone</h1>
+        <p class="subtitle">Vérifiez si votre navigateur supporte la reconnaissance vocale</p>
+
+        <!-- Section: Vérifications -->
+        <div class="section">
+            <h2>📋 Vérifications du système</h2>
+            <div class="check-item">
+                <div class="check-icon" id="checkNavigator">?</div>
+                <label>Navigateur supporté</label>
+            </div>
+            <div class="check-item">
+                <div class="check-icon" id="checkAPI">?</div>
+                <label>API SpeechRecognition</label>
+            </div>
+            <div class="check-item">
+                <div class="check-icon" id="checkMicrophone">?</div>
+                <label>Microphone détecté</label>
+            </div>
+            <div class="check-item">
+                <div class="check-icon" id="checkHTTPS">?</div>
+                <label>Protocole sûr (HTTP/HTTPS)</label>
+            </div>
+        </div>
+
+        <!-- Section: Tests -->
+        <div class="section">
+            <h2>🎤 Tests de reconnaissance vocale</h2>
+            <p style="margin-bottom: 15px; color: #666;">Cliquez sur un bouton pour tester la reconnaissance vocale</p>
+            <div class="button-group">
+                <button class="btn-primary" id="testFrBtn">🇫🇷 Test Français</button>
+                <button class="btn-primary" id="testEnBtn">🇬🇧 Test Anglais</button>
+                <button class="btn-primary" id="testESBtn">🇪🇸 Test Espagnol</button>
+            </div>
+        </div>
+
+        <!-- Section: Résultats -->
+        <div class="section">
+            <h2>📊 Résultats</h2>
+            <div id="results" style="color: #666; font-style: italic;">Aucun test effectué</div>
+        </div>
+
+        <!-- Section: Logs -->
+        <div class="section">
+            <h2>📝 Logs détaillés</h2>
+            <div class="logs" id="logContainer"></div>
+        </div>
+    </div>
+
+    <script>
+        const logContainer = document.getElementById('logContainer');
+        
+        function addLog(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            const logClass = `log-${type}`;
+            const logEntry = document.createElement('div');
+            logEntry.className = `log-entry ${logClass}`;
+            logEntry.textContent = `[${timestamp}] ${message}`;
+            logContainer.appendChild(logEntry);
+            logContainer.scrollTop = logContainer.scrollHeight;
+        }
+
+        function setCheckStatus(elementId, status, label) {
+            const checkEl = document.getElementById(elementId);
+            if (status === 'ok') {
+                checkEl.className = 'check-icon ok';
+                checkEl.textContent = '✓';
+            } else if (status === 'error') {
+                checkEl.className = 'check-icon error';
+                checkEl.textContent = '✗';
+            } else {
+                checkEl.className = 'check-icon warning';
+                checkEl.textContent = '!';
+            }
+        }
+
+        addLog('Démarrage du diagnostic...', 'info');
+
+        // Vérifier le navigateur
+        const userAgent = navigator.userAgent;
+        const isChrome = /Chrome/.test(userAgent);
+        const isEdge = /Edg/.test(userAgent);
+        const isSafari = /Safari/.test(userAgent) && !/Chrome/.test(userAgent);
+        const isFirefox = /Firefox/.test(userAgent);
+
+        let browserName = 'Inconnu';
+        if (isChrome) browserName = 'Chrome';
+        else if (isEdge) browserName = 'Edge';
+        else if (isSafari) browserName = 'Safari';
+        else if (isFirefox) browserName = 'Firefox';
+
+        addLog(`Navigateur détecté: ${browserName}`, 'info');
+
+        const supportedBrowsers = isChrome || isEdge || isSafari || isFirefox;
+        if (supportedBrowsers) {
+            setCheckStatus('checkNavigator', 'ok', `${browserName} supporté`);
+            addLog(`✓ ${browserName} supporte la reconnaissance vocale`, 'success');
+        } else {
+            setCheckStatus('checkNavigator', 'error', 'Navigateur non supporté');
+            addLog(`✗ ${browserName} ne supporte pas la reconnaissance vocale`, 'error');
+        }
+
+        // Vérifier l'API SpeechRecognition
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (SpeechRecognition) {
+            setCheckStatus('checkAPI', 'ok', 'API disponible');
+            addLog('✓ API SpeechRecognition disponible', 'success');
+        } else {
+            setCheckStatus('checkAPI', 'error', 'API non disponible');
+            addLog('✗ API SpeechRecognition non disponible', 'error');
+        }
+
+        // Vérifier le microphone
+        if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
+            navigator.mediaDevices.enumerateDevices().then(devices => {
+                const audioInputs = devices.filter(d => d.kind === 'audioinput');
+                if (audioInputs.length > 0) {
+                    setCheckStatus('checkMicrophone', 'ok', `${audioInputs.length} microphone(s) détecté(s)`);
+                    addLog(`✓ ${audioInputs.length} microphone(s) détecté(s)`, 'success');
+                    audioInputs.forEach(input => {
+                        addLog(`  - ${input.label || 'Microphone (sans nom)'}`, 'info');
+                    });
+                } else {
+                    setCheckStatus('checkMicrophone', 'error', 'Aucun microphone');
+                    addLog('✗ Aucun microphone détecté', 'error');
+                }
+            }).catch(err => {
+                setCheckStatus('checkMicrophone', 'warning', 'Impossible de vérifier');
+                addLog(`! Impossible de vérifier les microphones: ${err.message}`, 'warning');
+            });
+        } else {
+            setCheckStatus('checkMicrophone', 'warning', 'Impossible de vérifier');
+            addLog('! mediaDevices.enumerateDevices non disponible', 'warning');
+        }
+
+        // Vérifier HTTPS
+        const isHTTPS = location.protocol === 'https:' || location.hostname === 'localhost';
+        if (isHTTPS) {
+            setCheckStatus('checkHTTPS', 'ok', 'Sécurisé');
+            addLog('✓ Protocole sûr (localhost ou HTTPS)', 'success');
+        } else {
+            setCheckStatus('checkHTTPS', 'error', 'Non sécurisé');
+            addLog('✗ HTTP non sécurisé - certaines fonctionnalités peuvent être bloquées', 'error');
+        }
+
+        // Fonction de test
+        function runTest(lang) {
+            if (!SpeechRecognition) {
+                addLog(`✗ SpeechRecognition non disponible pour le test ${lang}`, 'error');
+                document.getElementById('results').innerHTML = '<span style="color: red;">❌ API non disponible</span>';
+                return;
+            }
+
+            addLog(`🎤 Démarrage test - Langue: ${lang}`, 'info');
+            const recognition = new SpeechRecognition();
+            recognition.lang = lang;
+            recognition.continuous = false;
+            recognition.interimResults = false;
+            recognition.maxAlternatives = 1;
+
+            document.getElementById('results').innerHTML = '<span style="color: #ffc107;">🔄 Écoute en cours... Parlez maintenant!</span>';
+
+            recognition.onstart = () => {
+                addLog('✓ Reconnaissance vocale démarrée', 'success');
+            };
+
+            recognition.onresult = (event) => {
+                if (event.results && event.results.length > 0) {
+                    const transcript = event.results[0][0].transcript;
+                    const confidence = (event.results[0][0].confidence * 100).toFixed(2);
+                    addLog(`✓ Résultat: "${transcript}" (confiance: ${confidence}%)`, 'success');
+                    document.getElementById('results').innerHTML = `
+                        <div style="color: green;">
+                            <strong>✓ Succès!</strong><br>
+                            Texte: <code>${transcript}</code><br>
+                            Confiance: ${confidence}%
+                        </div>
+                    `;
+                }
+            };
+
+            recognition.onerror = (event) => {
+                addLog(`✗ Erreur: ${event.error}`, 'error');
+                let errorMsg = `Erreur: ${event.error}`;
+                let solution = '';
+                
+                if (event.error === 'not-allowed') {
+                    solution = '<br>Solution: Autorisez le microphone dans les paramètres de votre navigateur';
+                } else if (event.error === 'no-speech') {
+                    solution = '<br>Solution: Parlez plus fort ou plus près du microphone';
+                } else if (event.error === 'audio-capture') {
+                    solution = '<br>Solution: Vérifiez que le microphone est connecté';
+                }
+                
+                document.getElementById('results').innerHTML = `<div style="color: red;">❌ ${errorMsg}${solution}</div>`;
+            };
+
+            recognition.onend = () => {
+                addLog('🔚 Reconnaissance vocale terminée', 'info');
+            };
+
+            try {
+                recognition.start();
+            } catch (err) {
+                addLog(`✗ Erreur au démarrage: ${err.message}`, 'error');
+            }
+        }
+
+        document.getElementById('testFrBtn').addEventListener('click', () => runTest('fr-FR'));
+        document.getElementById('testEnBtn').addEventListener('click', () => runTest('en-US'));
+        document.getElementById('testESBtn').addEventListener('click', () => runTest('es-ES'));
+
+        addLog('Diagnostic terminé - Cliquez sur un test pour commencer', 'success');
+    </script>
+</body>
+</html>

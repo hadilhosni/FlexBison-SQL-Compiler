@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Microphone</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+        }
+        h1 { color: #667eea; }
+        .test-button {
+            background: #667eea;
+            color: white;
+            padding: 15px 30px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 0;
+        }
+        .test-button:hover { background: #764ba2; }
+        .test-button:disabled { background: #ccc; cursor: not-allowed; }
+        .status { 
+            margin-top: 20px; 
+            padding: 15px;
+            border-radius: 5px;
+            display: none;
+        }
+        .status.success { 
+            background: #d4edda; 
+            color: #155724;
+            display: block;
+        }
+        .status.error { 
+            background: #f8d7da; 
+            color: #721c24;
+            display: block;
+        }
+        .status.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            display: block;
+        }
+        .result {
+            background: #f0f0f0;
+            padding: 15px;
+            margin-top: 20px;
+            border-radius: 5px;
+            display: none;
+        }
+        .result.show { display: block; }
+        code { background: #f5f5f5; padding: 2px 5px; border-radius: 3px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎤 Test Microphone - Reconnaissance Vocale</h1>
+        
+        <h2>Vérification du navigateur</h2>
+        <p>Support du navigateur: <strong id="support">En cours de vérification...</strong></p>
+        
+        <h2>Tester la reconnaissance vocale</h2>
+        <p>
+            <button class="test-button" id="testBtn">🎤 Cliquez pour tester le microphone</button>
+        </p>
+        <button class="test-button" id="testFrBtn" style="background: #28a745;">🇫🇷 Tester en Français</button>
+        <button class="test-button" id="testEnBtn" style="background: #007bff;">🇬🇧 Tester en Anglais</button>
+        
+        <div class="status" id="status"></div>
+        <div class="result" id="result"></div>
+    </div>
+
+    <script>
+        const statusEl = document.getElementById('status');
+        const resultEl = document.getElementById('result');
+        const testBtn = document.getElementById('testBtn');
+        const testFrBtn = document.getElementById('testFrBtn');
+        const testEnBtn = document.getElementById('testEnBtn');
+        const supportEl = document.getElementById('support');
+
+        // Vérifier le support
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRecognition) {
+            supportEl.textContent = '❌ NON SUPPORTÉ';
+            supportEl.style.color = 'red';
+            testBtn.disabled = true;
+            testFrBtn.disabled = true;
+            testEnBtn.disabled = true;
+            showStatus('Votre navigateur ne supporte pas la reconnaissance vocale. Utilisez Chrome, Edge, ou Safari.', 'error');
+        } else {
+            supportEl.textContent = '✅ SUPPORTÉ';
+            supportEl.style.color = 'green';
+        }
+
+        function showStatus(msg, type = 'info') {
+            statusEl.textContent = msg;
+            statusEl.className = 'status ' + type;
+        }
+
+        function startRecognition(lang = 'fr-FR') {
+            if (!SpeechRecognition) {
+                showStatus('Reconnaissance vocale non supportée', 'error');
+                return;
+            }
+
+            const recognition = new SpeechRecognition();
+            recognition.lang = lang;
+            recognition.continuous = false;
+            recognition.interimResults = false;
+            recognition.maxAlternatives = 1;
+
+            showStatus(`🎤 Écoute en cours... (Langue: ${lang})`);
+            testBtn.disabled = true;
+            testFrBtn.disabled = true;
+            testEnBtn.disabled = true;
+
+            recognition.onstart = () => {
+                showStatus(`🎤 Microphone actif... Parlez maintenant! (${lang})`, 'info');
+            };
+
+            recognition.onresult = (event) => {
+                const transcript = event.results[0][0].transcript;
+                const confidence = (event.results[0][0].confidence * 100).toFixed(2);
+                
+                resultEl.innerHTML = `
+                    <strong>✅ Texte reconnu:</strong>
+                    <p style="font-size: 18px; color: #667eea;"><code>${transcript}</code></p>
+                    <p><strong>Confiance:</strong> ${confidence}%</p>
+                `;
+                resultEl.classList.add('show');
+                showStatus('Succès! La reconnaissance vocale fonctionne parfaitement.', 'success');
+            };
+
+            recognition.onerror = (event) => {
+                let errorMsg = event.error;
+                let helpText = '';
+                
+                switch(event.error) {
+                    case 'network':
+                        helpText = 'Vérifiez votre connexion Internet';
+                        break;
+                    case 'no-speech':
+                        helpText = 'Aucune parole détectée. Parlez plus fort ou plus près du microphone.';
+                        break;
+                    case 'audio-capture':
+                        helpText = 'Microphone non trouvé. Vérifiez qu\'un microphone est connecté.';
+                        break;
+                    case 'not-allowed':
+                        helpText = 'Accès au microphone refusé. Autorisez le microphone dans les paramètres de votre navigateur.';
+                        break;
+                }
+                
+                showStatus(`❌ Erreur: ${errorMsg}\n${helpText}`, 'error');
+                resultEl.innerHTML = `<p style="color: red;"><strong>Erreur détectée:</strong> ${errorMsg}</p><p>${helpText}</p>`;
+                resultEl.classList.add('show');
+            };
+
+            recognition.onend = () => {
+                testBtn.disabled = false;
+                testFrBtn.disabled = false;
+                testEnBtn.disabled = false;
+            };
+
+            try {
+                recognition.start();
+            } catch (err) {
+                showStatus(`Erreur au démarrage: ${err.message}`, 'error');
+                testBtn.disabled = false;
+                testFrBtn.disabled = false;
+                testEnBtn.disabled = false;
+            }
+        }
+
+        testBtn.addEventListener('click', () => startRecognition('fr-FR'));
+        testFrBtn.addEventListener('click', () => startRecognition('fr-FR'));
+        testEnBtn.addEventListener('click', () => startRecognition('en-US'));
+    </script>
+</body>
+</html>
