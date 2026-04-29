@@ -1,4 +1,6 @@
+# -*- coding: utf-8 -*-
 import re
+import unicodedata
 from typing import Any
 
 # Tables et colonnes connues
@@ -10,6 +12,14 @@ KNOWN_TABLES = {
     "commandes": {"id", "client_id", "montant", "date", "statut"},
     "employees": {"id", "name", "email", "salary", "department", "hire_date"}
 }
+
+def _normalize_text(text: str) -> str:
+    """Normalise le texte pour une meilleure reconnaissance."""
+    # Nettoyer les espaces
+    text = ' '.join(text.split())
+    # Convertir en minuscules avec support UTF-8
+    text = text.lower()
+    return text
 
 # Synonymes de colonnes (français -> anglais/standard)
 COLUMN_SYNONYMS = {
@@ -44,39 +54,42 @@ TABLE_SYNONYMS = {
 
 def _resolve_table(table_text: str) -> str:
     """Résout le nom de la table."""
-    normalized = table_text.strip().lower()
+    normalized = _normalize_text(table_text).strip()
     return TABLE_SYNONYMS.get(normalized, normalized)
 
 def _resolve_column(col_text: str) -> str:
     """Résout le nom de la colonne."""
-    normalized = col_text.strip().lower()
+    normalized = _normalize_text(col_text).strip()
     return COLUMN_SYNONYMS.get(normalized, normalized)
 
 def _extract_conditions_advanced(text: str) -> str:
     """Extrait les conditions WHERE avancées."""
-    text_lower = text.lower()
+    text_lower = _normalize_text(text)
     conditions = []
     
-    # Patterns pour où/si/avec
+    # Patterns pour où/si/avec - Support unicode pour caractères accentués
     patterns = [
         # "où nom = 'Sara'"
-        (r"(?:où|si)\s+(\w+)\s*=\s*['\"]?([^'\"]*)['\"]?(?:\s|$)", lambda m: f"{m.group(1)} = '{m.group(2)}'"),
+        (r"(?:où|si|avec)\s+([a-zàâäéèêëïîôöùûüœæç_]+)\s*=\s*['\"]?([^'\"]*)['\"]?(?:\s|$)", lambda m: f"{_resolve_column(m.group(1))} = '{m.group(2)}'"),
         # "où âge > 18"
-        (r"(?:où|si)\s+(\w+)\s+(?:est\s+)?(?:supérieur\s+à|>)\s*(\d+)", lambda m: f"{_resolve_column(m.group(1))} > {m.group(2)}"),
+        (r"(?:où|si)\s+([a-zàâäéèêëïîôöùûüœæç_]+)\s+(?:est\s+)?(?:supérieur\s+à|>)\s*(\d+)", lambda m: f"{_resolve_column(m.group(1))} > {m.group(2)}"),
         # "où âge >= 18"
-        (r"(?:où|si)\s+(\w+)\s+(?:est\s+)?(?:>=|supérieur\s+ou\s+égal\s+à|supérieur ou égal à)\s*(\d+)", lambda m: f"{_resolve_column(m.group(1))} >= {m.group(2)}"),
+        (r"(?:où|si)\s+([a-zàâäéèêëïîôöùûüœæç_]+)\s+(?:est\s+)?(?:>=|supérieur\s+ou\s+égal\s+à)\s*(\d+)", lambda m: f"{_resolve_column(m.group(1))} >= {m.group(2)}"),
         # "où âge < 60"
-        (r"(?:où|si)\s+(\w+)\s+(?:est\s+)?(?:inférieur\s+à|<)\s*(\d+)", lambda m: f"{_resolve_column(m.group(1))} < {m.group(2)}"),
+        (r"(?:où|si)\s+([a-zàâäéèêëïîôöùûüœæç_]+)\s+(?:est\s+)?(?:inférieur\s+à|<)\s*(\d+)", lambda m: f"{_resolve_column(m.group(1))} < {m.group(2)}"),
         # "où âge <= 60"
-        (r"(?:où|si)\s+(\w+)\s+(?:est\s+)?(?:<=|inférieur\s+ou\s+égal\s+à)\s*(\d+)", lambda m: f"{_resolve_column(m.group(1))} <= {m.group(2)}"),
+        (r"(?:où|si)\s+([a-zàâäéèêëïîôöùûüœæç_]+)\s+(?:est\s+)?(?:<=|inférieur\s+ou\s+égal\s+à)\s*(\d+)", lambda m: f"{_resolve_column(m.group(1))} <= {m.group(2)}"),
         # "où nom contient 'Sara'"
-        (r"(?:où|si)\s+(\w+)\s+(?:contient|like)\s+['\"]?([^'\"]*)['\"]?", lambda m: f"{_resolve_column(m.group(1))} LIKE '%{m.group(2)}%'"),
+        (r"(?:où|si)\s+([a-zàâäéèêëïîôöùûüœæç_]+)\s+(?:contient|like)\s+['\"]?([^'\"]*)['\"]?", lambda m: f"{_resolve_column(m.group(1))} LIKE '%{m.group(2)}%'"),
     ]
     
     for pattern, builder in patterns:
-        matches = list(re.finditer(pattern, text_lower, re.IGNORECASE))
+        matches = list(re.finditer(pattern, text_lower, re.IGNORECASE | re.UNICODE))
         for match in matches:
-            conditions.append(builder(match))
+            try:
+                conditions.append(builder(match))
+            except:
+                pass  # Ignorer les erreurs dans les patterns
     
     if conditions:
         return " WHERE " + " AND ".join(conditions)
@@ -85,22 +98,42 @@ def _extract_conditions_advanced(text: str) -> str:
 def translate_natural_language(text: str) -> dict[str, Any]:
     """Traduit le langage naturel en SQL avec meilleure détection."""
     normalized = text.strip()
-    normalized_lower = normalized.lower()
+    normalized_lower = _normalize_text(normalized)
     
     if not normalized:
         return {"ok": False, "sql": "", "message": "Écrivez une description en français."}
     
     # ===== DÉTERMINER L'ACTION =====
-    is_select = any(word in normalized_lower for word in ["affiche", "montre", "liste", "sélectionne", "récupère", "donne", "afficher", "quel", "combien", "count"])
-    is_insert = any(word in normalized_lower for word in ["ajoute", "ajouter", "insère", "insérer", "crée", "créer", "nouveau"])
-    is_update = any(word in normalized_lower for word in ["modifie", "modifier", "change", "changer", "met à jour", "mets à jour", "modifié"])
-    is_delete = any(word in normalized_lower for word in ["supprime", "supprimer", "enlève", "enlever", "efface", "effacer", "supprimez"])
+    is_select = any(word in normalized_lower for word in ["affiche", "montre", "liste", "sélectionne", "récupère", "donne", "afficher", "quel", "combien", "count", "quels", "quelles", "tous", "toutes", "tous les", "toutes les"])
+    is_insert = any(word in normalized_lower for word in ["ajoute", "ajouter", "insère", "insérer", "crée", "créer", "nouveau", "nouvelle", "ajouter un", "ajouter une"])
+    is_update = any(word in normalized_lower for word in ["modifie", "modifier", "change", "changer", "met à jour", "mets à jour", "modifié", "modifiée", "change", "mets", "change"])
+    is_delete = any(word in normalized_lower for word in ["supprime", "supprimer", "enlève", "enlever", "efface", "effacer", "supprimez", "suppressed"])
     
     # ===== DÉTERMINER LA TABLE =====
-    # Chercher "de [article] table_name"
-    table_pattern = r"(?:de|du|de la|des|dans|en|l|le|la|les|c')\s+(?:table\s+)?([a-zA-Z_][a-zA-Z0-9_]*)"
-    table_match = re.search(table_pattern, normalized_lower)
-    table = _resolve_table(table_match.group(1)) if table_match else "users"
+    # Patterns améliorés pour supporter les accents et les variantes françaises
+    # Chercher d'abord les tables connues
+    known_table_names = "|".join([k for k in KNOWN_TABLES.keys()] + list(TABLE_SYNONYMS.keys()))
+    pattern_known = rf"(?:de|du|de la|des|dans|en|l|le|la|les|c'|d')\s+({known_table_names})"
+    
+    table = "users"
+    match = re.search(pattern_known, normalized_lower, re.UNICODE)
+    if match:
+        table = _resolve_table(match.group(1))
+    else:
+        # Fallback: pattern générique pour tables non reconnues
+        pattern_generic = r"(?:de|du|de la|des|dans|en|l|le|la|les|c'|d')\s+([a-zàâäéèêëïîôöùûüœæç][a-zàâäéèêëïîôöùûüœæç0-9_]*)"
+        # Exclure les mots-clés français courants
+        match = re.search(pattern_generic, normalized_lower, re.UNICODE)
+        if match:
+            table_candidate = match.group(1)
+            # Exclure les mots-clés
+            if table_candidate not in ["et", "de", "des", "du", "ou", "ou", "with", "where", "from", "table"]:
+                table = table_candidate
+    
+    # Chercher aussi "table X" explicitement
+    table_explicit = re.search(r"table\s+([a-zàâäéèêëïîôöùûüœæç][a-zàâäéèêëïîôöùûüœæç0-9_]*)", normalized_lower, re.UNICODE)
+    if table_explicit:
+        table = _resolve_table(table_explicit.group(1))
     
     # ===== SELECT =====
     if is_select or not any([is_insert, is_update, is_delete]):
@@ -115,16 +148,22 @@ def translate_natural_language(text: str) -> dict[str, Any]:
                 "message": f"✓ Compte les enregistrements de {table}."
             }
         else:
-            # SELECT regular
-            cols_pattern = r"(?:affiche|montre|liste|sélectionne|récupère|donne|les|le|la)\s+(?:le\s+)?(?:la\s+)?([^de]*?)(?:de|du|de la|des|depuis|dans|de\s+l)"
-            cols_match = re.search(cols_pattern, normalized_lower)
+            # SELECT regular - améliorer la détection des colonnes
+            # Pattern pour extraire les colonnes entre le verbe et la table
+            cols_pattern = r"(?:affiche|montre|liste|sélectionne|récupère|donne|les|le|la)\s+(?:le\s+)?(?:la\s+)?([^de]*?)(?:de|du|de\s+la|des|depuis|dans|de\s+l)"
+            cols_match = re.search(cols_pattern, normalized_lower, re.UNICODE)
             
             if cols_match:
                 cols_text = cols_match.group(1).strip()
+                # Nettoyer les apostrophes et espaces
+                cols_text = cols_text.replace("l'", "").replace("d'", "")
                 columns = []
-                for col in re.split(r'[,\set]+', cols_text):
+                
+                # Split par virgules et "et", puis filtrer les mots-vides
+                for col in re.split(r'[,\s]+', cols_text):
                     col_clean = col.strip()
-                    if col_clean and col_clean not in ["et", "le", "la", "les", ""]:
+                    # Exclure les articles et conjonctions
+                    if col_clean and col_clean not in ["et", "le", "la", "les", "et", "ou", "de", "du", "des", ""]:
                         resolved = _resolve_column(col_clean)
                         if resolved and resolved not in columns:
                             columns.append(resolved)

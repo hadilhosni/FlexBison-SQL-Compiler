@@ -929,6 +929,10 @@ def _detect_statement_type(query: str) -> str:
     """Détecte le type de requête."""
     upper = query.strip().upper()
     
+    # Nettoyer les espaces excessifs
+    upper = ' '.join(upper.split())
+    
+    # Chercher les mots-clés SQL au début (en ignorant les espaces)
     if upper.startswith("SELECT"):
         return "SELECT"
     elif upper.startswith("INSERT"):
@@ -943,6 +947,21 @@ def _detect_statement_type(query: str) -> str:
         return "ALTER"
     elif upper.startswith("DROP"):
         return "DROP"
+    # Chercher les mots-clés même s'il y a du texte avant
+    elif "SELECT" in upper:
+        return "SELECT"
+    elif "INSERT" in upper:
+        return "INSERT"
+    elif "UPDATE" in upper:
+        return "UPDATE"
+    elif "DELETE" in upper:
+        return "DELETE"
+    elif "CREATE" in upper:
+        return "CREATE"
+    elif "ALTER" in upper:
+        return "ALTER"
+    elif "DROP" in upper:
+        return "DROP"
     else:
         return "UNKNOWN"
 
@@ -953,30 +972,31 @@ def _extract_tables(statement_type: str, query: str) -> list[str]:
     upper = query.upper()
     
     if statement_type == "SELECT":
-        match = re.search(r'FROM\s+([a-zA-Z_]\w*)', upper)
+        # Pattern plus flexible pour supporter les accents et noms variés
+        match = re.search(r'FROM\s+([a-zA-Z_][a-zA-Z0-9_]*)', upper, re.UNICODE)
         if match:
             tables.append(match.group(1).lower())
         
-        join_matches = re.findall(r'JOIN\s+([a-zA-Z_]\w*)', upper)
+        join_matches = re.findall(r'JOIN\s+([a-zA-Z_][a-zA-Z0-9_]*)', upper, re.UNICODE)
         tables.extend([m.lower() for m in join_matches])
     
     elif statement_type == "INSERT":
-        match = re.search(r'INTO\s+([a-zA-Z_]\w*)', upper)
+        match = re.search(r'INTO\s+([a-zA-Z_][a-zA-Z0-9_]*)', upper, re.UNICODE)
         if match:
             tables.append(match.group(1).lower())
     
     elif statement_type == "UPDATE":
-        match = re.search(r'UPDATE\s+([a-zA-Z_]\w*)', upper)
+        match = re.search(r'UPDATE\s+([a-zA-Z_][a-zA-Z0-9_]*)', upper, re.UNICODE)
         if match:
             tables.append(match.group(1).lower())
     
     elif statement_type == "DELETE":
-        match = re.search(r'FROM\s+([a-zA-Z_]\w*)', upper)
+        match = re.search(r'FROM\s+([a-zA-Z_][a-zA-Z0-9_]*)', upper, re.UNICODE)
         if match:
             tables.append(match.group(1).lower())
     
     elif statement_type in ("CREATE", "ALTER", "DROP"):
-        match = re.search(r'TABLE\s+([a-zA-Z_]\w*)', upper)
+        match = re.search(r'TABLE\s+([a-zA-Z_][a-zA-Z0-9_]*)', upper, re.UNICODE)
         if match:
             tables.append(match.group(1).lower())
     
