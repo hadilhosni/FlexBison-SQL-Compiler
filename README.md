@@ -1,176 +1,16 @@
-# SQL Compass - Compilateur SQL avec Flex/Bison
+# Compilateur SQL avec Flex/Bison
 
-Projet de compilation réalisé avec **Flex** (analyse lexicale) et **Bison** (analyse syntaxique) pour l'interprétation et la manipulation de requêtes SQL.
+Ce répertoire contient le compilateur SQL complet écrit en **Flex** (analyse lexicale) et **Bison** (analyse syntaxique), conformément aux exigences du projet.
 
----
+## Fichiers
 
-## 📋 Spécifications du Projet
+- **sql.l**: Lexer Flex - reconnaît les mots-clés, identifiants, opérateurs, littéraux
+- **sql.y**: Parser Bison - valide la grammaire SQL complète
+- **main.c**: Programme principal - orchestrent la compilation et génèrent JSON
+- **build.bat**: Script de compilation Windows (MinGW)
+- **build.sh**: Script de compilation Linux/Mac
 
-### Objectifs
-1. **Analyse lexicale** avec Flex - Tokenization des requêtes SQL
-2. **Analyse syntaxique** avec Bison - Validation de la grammaire SQL
-3. **Actions sémantiques** pour:
-   - Calculer le nombre de champs à sélectionner
-   - Détecter et signaler les erreurs à l'utilisateur
-   - Générer une représentation JSON structurée
-
-### Requêtes SQL Supportées
-- **SELECT** - Sélection avec WHERE, ORDER BY, GROUP BY, HAVING, JOIN
-- **INSERT** - Insertion de données
-- **UPDATE** - Modification de données
-- **DELETE** - Suppression de données
-- **CREATE TABLE** - Création de tables
-- **ALTER TABLE** - Modification de structure (ADD/DROP COLUMN)
-- **DROP TABLE** - Suppression de tables
-
----
-
-## 🏗️ Architecture
-
-```
-SQL Compass
-├── Compilateur C (Flex/Bison)
-│   ├── sql.l (Lexer Flex)
-│   ├── sql.y (Parser Bison)
-│   └── main.c (Orchestration)
-├── Backend API (FastAPI)
-│   ├── main.py (Serveur API)
-│   └── app/
-│       ├── compiler_c.py (Interface compilateur C)
-│       ├── nl2sql.py (Traduction langage naturel → SQL)
-│       └── assistant.py (Assistant intelligent)
-├── Frontend Web
-│   ├── static/index.html (Interface)
-│   ├── static/styles.css (Styles)
-│   └── static/app.js (Logique client)
-└── Scripts
-    ├── build.bat (Compilation Windows)
-    └── build.sh (Compilation Linux/Mac)
-```
-
-### Composants Clés
-
-**Backend (FastAPI)**
-- `main.py` - Serveur principal exposant 3 endpoints API
-- `app/compiler_c.py` - Interfaçage avec le compilateur C
-- `app/nl2sql.py` - Conversion langage naturel → SQL
-- `app/assistant.py` - Assistant intelligent avec réponses contextuelles
-
-**Compilateur (Flex/Bison)**
-- `compiler/sql.l` - Lexer: reconnaissance de tokens
-- `compiler/sql.y` - Parser: validation grammaire SQL
-- `compiler/main.c` - Programme principal générant JSON
-- `compiler/build.bat` - Compilation Windows (MinGW)
-- `compiler/build.sh` - Compilation Linux/Mac
-
-**Frontend (Web)**
-- Interface HTML5 moderne avec JavaScript
-- Support audio/saisie vocale
-- Communication AJAX avec backend
-
----
-
-## 📦 Prérequis
-
-### Pour le Compilateur Flex/Bison
-
-**Windows (MinGW)**
-```powershell
-# Via Chocolatey (recommandé)
-choco install mingw flex bison
-
-# OU via Windows Package Manager
-winget install mingw
-winget install gnuwin32.flex
-winget install gnuwin32.bison
-```
-
-**Linux/Debian**
-```bash
-sudo apt-get install -y build-essential flex bison gcc
-```
-
-**macOS**
-```bash
-brew install flex bison gcc
-```
-
-### Pour le Backend Python
-- Python 3.13+
-- Dépendances dans `requirements.txt`:
-  - FastAPI
-  - Uvicorn
-  - Pydantic
-
----
-
-## 🚀 Installation & Démarrage
-
-### 1. Compiler le Compilateur C
-
-```bash
-# Windows
-cd compiler
-.\build.bat
-
-# Linux/Mac
-cd compiler
-bash build.sh
-```
-
-Cela génère `sql_compiler.exe` (Windows) ou `sql_compiler` (Linux/Mac).
-
-### 2. Configurer l'Environnement Python
-
-```bash
-# Créer l'environnement virtuel
-python -m venv .venv
-
-# Activer l'environnement
-# Windows
-.\.venv\Scripts\Activate.ps1
-# Linux/Mac
-source .venv/bin/activate
-
-# Installer les dépendances
-pip install -r requirements.txt
-```
-
-### 3. Démarrer le Serveur
-
-```bash
-# Depuis le répertoire racine
-python main.py
-
-# Le serveur écoute sur http://localhost:8000
-# Interface web: http://localhost:8000
-# Docs API: http://localhost:8000/docs
-```
-
-### 4. Tester les Requêtes
-
-Via interface web (http://localhost:8000) ou API directement:
-
-```bash
-# Analyse SQL
-curl -X POST http://localhost:8000/api/analyze \
-  -H "Content-Type: application/json" \
-  -d '{"query": "SELECT * FROM users WHERE age > 18;"}'
-
-# Conversion langage naturel
-curl -X POST http://localhost:8000/api/nl2sql \
-  -H "Content-Type: application/json" \
-  -d '{"text": "Affiche les utilisateurs de plus de 18 ans"}'
-
-# Assistant intelligent
-curl -X POST http://localhost:8000/api/assistant \
-  -H "Content-Type: application/json" \
-  -d '{"message": "Comment écrire une requête SELECT?"}'
-```
-
----
-
-## 📝 Exemples de Requêtes Supportées
+## Requêtes SQL Supportées
 
 ### SELECT
 ```sql
@@ -220,157 +60,148 @@ ALTER TABLE users DROP COLUMN legacy_field;
 DROP TABLE users;
 ```
 
----
+## Compilation
 
-## 🔍 Analyse d'Erreurs
+### Windows (avec MinGW)
 
-Le compilateur détecte et rapporte:
+#### 1. Installer MinGW et les outils
 
-**Erreurs Lexicales**
-- Caractères non reconnus
-- Strings mal fermées
-- Nombres invalides
-
-**Erreurs Syntaxiques**
-- Mots-clés mal placés
-- Parenthèses non équilibrées
-- Ordre des clauses invalide
-
-**Format de réponse JSON**
-```json
-{
-  "ok": false,
-  "statement_type": "SELECT",
-  "errors": [
-    {
-      "type": "syntaxe",
-      "position": {"ligne": 1, "colonne": 8},
-      "message": "Mot-clé attendu"
-    }
-  ],
-  "tokens": [...],
-  "tables": [],
-  "fields": 0,
-  "suggestion": "Vérifiez la structure de la requête"
-}
+Via **Chocolatey** (recommandé):
+```powershell
+choco install mingw flex bison
 ```
 
----
-
-## 📂 Structure des Fichiers
-
-```
-proje4/
-├── main.py                 # Serveur FastAPI principal
-├── requirements.txt        # Dépendances Python
-├── test_data.json          # Données de test
-├── README.md               # Documentation (ce fichier)
-├── app/
-│   ├── __init__.py
-│   ├── compiler_c.py       # Interface compilateur C
-│   ├── nl2sql.py           # Traduction NL → SQL
-│   └── assistant.py        # Assistant intelligent
-├── compiler/
-│   ├── sql.l               # Lexer Flex
-│   ├── sql.y               # Parser Bison
-│   ├── main.c              # Programme principal
-│   ├── build.bat           # Build Windows
-│   ├── build.sh            # Build Linux/Mac
-│   └── README.md           # Documentation compilateur
-├── scripts/
-│   ├── start_sql_compass.ps1      # Script démarrage PowerShell
-│   └── start_windows_mcp.ps1      # Script MCP
-└── static/
-    ├── index.html          # Interface web
-    ├── styles.css          # Styles
-    └── app.js              # Logique client
+Ou via **Windows Package Manager**:
+```powershell
+winget install mingw
+winget install gnuwin32.flex
+winget install gnuwin32.bison
 ```
 
----
+Ou **manuellement**:
+- Télécharger MinGW depuis http://www.mingw.org/
+- Télécharger Flex depuis https://sourceforge.net/projects/gnuwin32/files/flex/
+- Télécharger Bison depuis https://sourceforge.net/projects/gnuwin32/files/bison/
+- Ajouter les dossiers `bin` au PATH Windows
 
-## 🛠️ API Endpoints
+#### 2. Compiler le projet
 
-### POST /api/analyze
-Analyse une requête SQL avec détection d'erreurs.
-
-**Request:**
-```json
-{"query": "SELECT * FROM users;"}
+```powershell
+cd compiler
+.\build.bat
 ```
 
-**Response:**
-```json
-{
-  "ok": true,
-  "statement_type": "SELECT",
-  "fields": 2,
-  "tokens": ["SELECT", "*", "FROM", "users"],
-  "tables": ["users"],
-  "errors": []
-}
+Cela génère `sql_compiler.exe`.
+
+#### 3. Tester le compilateur
+
+```powershell
+.\sql_compiler.exe "SELECT * FROM users WHERE id = 1;"
+.\sql_compiler.exe "INSERT INTO products (name, price) VALUES ('Laptop', 999.99);"
+.\sql_compiler.exe "CREATE TABLE orders (id INT, user_id INT, amount FLOAT);"
 ```
 
-### POST /api/nl2sql
-Traduit du langage naturel vers SQL.
+### Linux/Mac
 
-**Request:**
-```json
-{"text": "Affiche tous les utilisateurs"}
+#### 1. Installer les dépendances
+
+Ubuntu/Debian:
+```bash
+sudo apt-get update
+sudo apt-get install -y build-essential flex bison
 ```
 
-**Response:**
-```json
-{
-  "ok": true,
-  "sql": "SELECT * FROM users;",
-  "confidence": 0.95
-}
+macOS (avec Homebrew):
+```bash
+brew install flex bison gcc
 ```
 
-### POST /api/assistant
-Obtient une réponse de l'assistant intelligent.
+#### 2. Compiler
 
-**Request:**
-```json
-{"message": "Comment créer une table?"}
+```bash
+cd compiler
+chmod +x build.sh
+./build.sh
 ```
 
-**Response:**
-```json
-{
-  "ok": true,
-  "response": "Pour créer une table, utilisez CREATE TABLE..."
-}
+Cela génère l'exécutable `sql_compiler`.
+
+#### 3. Tester
+
+```bash
+./sql_compiler "SELECT * FROM users;"
 ```
 
-### GET /
-Serve l'interface web.
+## Intégration avec FastAPI
 
----
+Le compilateur C est appelé depuis `app/compiler_c.py`, qui:
 
-## 🐛 Dépannage
+1. Vérifie que l'exécutable existe
+2. Exécute le compilateur avec la requête
+3. Parse la sortie JSON
+4. Enrichit avec des checks sémantiques Python supplémentaires
+5. Retourne un résultat unifié au frontend
 
-| Problème | Solution |
-|----------|----------|
-| `sql_compiler.exe not found` | Compiler d'abord: `cd compiler && .\build.bat` |
-| Port 8000 déjà utilisé | Modifier dans `main.py` ou arrêter le service occupant |
-| Erreurs MinGW/Flex/Bison | Vérifier installation et variables PATH |
-| Module imports manquants | `pip install -r requirements.txt` |
+Le backend FastAPI reste indépendant de l'implémentation du compilateur.
 
----
+## Structure des fichiers générés
 
-## 📄 Données de Test
+Après compilation (`build.bat` ou `build.sh`):
 
-Le fichier `test_data.json` contient des données de test pour valider le compilateur.
+```
+compiler/
+├── lex.yy.c          (Lexer généré par Flex)
+├── sql.tab.c         (Parser généré par Bison)
+├── sql.tab.h         (Déclarations parser)
+├── sql_compiler.exe  (Exécutable Windows) ou
+├── sql_compiler      (Exécutable Linux/Mac)
+```
 
----
+**Note**: Les fichiers `lex.yy.c` et `sql.tab.c\*` sont générés automatiquement et ne doivent pas être commités.
 
-## 🤝 Contributions
+## Améliorations futures
 
-Projet académique - Compilation 2025-2026
+- Support des sous-requêtes (`SELECT ... WHERE id IN (SELECT ...)`)
+- Fonctions agrégées avancées (`STDDEV`, `VARIANCE`)
+- Window functions (`ROW_NUMBER()`, `RANK()`)
+- CTE (Common Table Expressions)
+- Transactions (`BEGIN`, `COMMIT`, `ROLLBACK`)
+- Index (`CREATE INDEX`)
+- Views (`CREATE VIEW`)
 
----
+## Troubleshooting
 
-## 📜 Licence
+### "flex: not found"
+**Solution**: Installez Flex (voir section Compilation).
 
-Projet éducatif
+### "bison: not found"
+**Solution**: Installez Bison (voir section Compilation).
+
+### "gcc: not found"
+**Solution**: Installez MinGW ou GCC (voir section Compilation).
+
+### Erreur de compilation
+Assurez-vous que les fichiers `sql.l`, `sql.y`, et `main.c` sont dans le même répertoire.
+
+### Le compilateur ne reconnaît pas certaines requêtes
+Vérifiez la grammaire SQL dans `sql.y`. Les requêtes très complexes peuvent nécessiter un support additionnel.
+
+## Références
+
+- [Flex Manual](https://westes.github.io/flex/manual/)
+- [Bison Manual](https://www.gnu.org/software/bison/manual/)
+- [MinGW Documentation](http://www.mingw.org/wiki/Getting_Started)
+
+
+# 1. Compiler Flex/Bison
+cd compiler
+.\build.bat
+cd ..
+
+# 2. Lancer le serveur
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+uvicorn main:app --reload
+
+# 3. Accès: http://127.0.0.1:8000
