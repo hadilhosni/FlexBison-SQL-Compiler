@@ -6,6 +6,9 @@ const tokenOutput = document.getElementById("tokenOutput");
 const statTokens = document.getElementById("statTokens");
 const statErrors = document.getElementById("statErrors");
 const statState = document.getElementById("statState");
+const nlInput = document.getElementById("nlInput");
+const translateBtn = document.getElementById("translateBtn");
+const translationOutput = document.getElementById("translationOutput");
 
 console.log("✅ Éléments HTML trouvés:", {
   sqlInput: !!sqlInput,
@@ -208,144 +211,36 @@ document.getElementById("analyzeBtn").addEventListener("click", async () => {
   }
 });
 
-// Fonction pour activer la reconnaissance vocale
-const activateVoiceRecognition = (inputElement, onTranscript) => {
-  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  
-  if (!SpeechRecognition) {
-    setStatus("Microphone non supporté par ce navigateur", "error");
-    console.error("❌ SpeechRecognition API non disponible");
-    alert("❌ Votre navigateur ne supporte pas la reconnaissance vocale.\n\nUtilisez Chrome, Edge, Safari ou un navigateur basé sur Chromium.");
-    return;
+let activeRecognition = null;
+
+const requestMicPermission = async () => {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    return false;
   }
-
-  console.log("✅ SpeechRecognition API détectée");
-  
   try {
-    const recognition = new SpeechRecognition();
-    recognition.lang = "fr-FR";
-    recognition.interimResults = false;
-    recognition.maxAlternatives = 1;
-    recognition.continuous = false;
-    
-    console.log("🎤 Démarrage de la reconnaissance vocale...");
-    setStatus("🎤 Écoute en cours...");
-    inputElement.disabled = true;
-
-    recognition.onstart = () => {
-      console.log("✅ Microphone activé");
-      setStatus("🎤 Microphone actif... Parlez maintenant!");
-    };
-
-    recognition.onresult = (event) => {
-      console.log("📝 Résultat reçu:", event.results);
-      if (event.results && event.results.length > 0) {
-        const transcript = event.results[0][0].transcript;
-        const confidence = (event.results[0][0].confidence * 100).toFixed(2);
-        console.log(`✅ Texte reconnu: "${transcript}" (confiance: ${confidence}%)`);
-        inputElement.value = transcript;
-        setStatus(`✓ Voix reconnue (${confidence}% confiance)`, "success");
-        onTranscript(transcript);
-      } else {
-        console.warn("⚠️ Aucun résultat dans les résultats");
-      }
-    };
-
-    recognition.onerror = (event) => {
-      console.error("❌ Erreur de reconnaissance vocale:", event.error);
-      let errorMsg = "Erreur microphone";
-      let helpMsg = "";
-      
-      switch(event.error) {
-        case "network":
-          errorMsg = "Erreur réseau";
-          helpMsg = "Vérifiez votre connexion Internet";
-          break;
-        case "no-speech":
-          errorMsg = "Pas de parole détectée";
-          helpMsg = "Parlez plus fort ou plus près du microphone";
-          break;
-        case "audio-capture":
-          errorMsg = "Microphone non trouvé";
-          helpMsg = "Vérifiez que le microphone est connecté et autorisé";
-          break;
-        case "not-allowed":
-          errorMsg = "Accès microphone refusé";
-          helpMsg = "Autorisez le microphone dans les paramètres de votre navigateur";
-          break;
-        case "service-not-allowed":
-          errorMsg = "Service non autorisé";
-          helpMsg = "Vérifiez les paramètres de reconnaissance vocale";
-          break;
-        default:
-          errorMsg = event.error || "Erreur inconnue";
-      }
-      
-      const fullMsg = helpMsg ? `${errorMsg} - ${helpMsg}` : errorMsg;
-      console.error(`Erreur détectée: ${fullMsg}`);
-      setStatus(fullMsg, "error");
-    };
-    
-    recognition.onend = () => {
-      console.log("🔚 Reconnaissance vocale terminée");
-      inputElement.disabled = false;
-      setStatus("Prêt");
-    };
-    
-    recognition.start();
-    console.log("🚀 Reconnaissance vocale lancée");
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream.getTracks().forEach((track) => track.stop());
+    return true;
   } catch (error) {
-    console.error("❌ Erreur lors du démarrage de la reconnaissance vocale:", error);
-    setStatus(`Erreur: ${error.message}`, "error");
-    inputElement.disabled = false;
+    console.error("❌ Permission micro refusée:", error);
+    return false;
   }
 };
 
-// Bouton Voice SQL
-const voiceBtnElement = document.getElementById("voiceBtn");
-if (voiceBtnElement) {
-  console.log("✅ Bouton voiceBtn trouvé");
-  voiceBtnElement.addEventListener("click", () => {
-    console.log("🎯 Bouton voiceBtn cliqué");
-    activateVoiceRecognition(sqlInput, (transcript) => {
-      console.log("📝 Transcript reçu:", transcript);
-      // La requête est déjà insérée dans l'input
-    });
-  });
-} else {
-  console.error("❌ Bouton voiceBtn NOT FOUND");
-}
+const translateNaturalLanguage = async () => {
+  const nlText = nlInput?.value.trim() || "";
 
-// Bouton Voice Français
-const voiceFrBtnElement = document.getElementById("voiceFrBtn");
-if (voiceFrBtnElement) {
-  console.log("✅ Bouton voiceFrBtn trouvé");
-  const nlInput = document.getElementById("nlInput");
-  if (nlInput) {
-    voiceFrBtnElement.addEventListener("click", () => {
-      console.log("🎯 Bouton voiceFrBtn cliqué");
-      activateVoiceRecognition(nlInput, (transcript) => {
-        console.log("📝 Transcript FR reçu:", transcript);
-        // La phrase est déjà insérée dans l'input
-      });
-    });
-  } else {
-    console.error("❌ nlInput NOT FOUND");
+  if (!translationOutput) {
+    return;
   }
-} else {
-  console.error("❌ Bouton voiceFrBtn NOT FOUND");
-}
 
-// ========== NL TO SQL TRANSLATION ==========
-document.getElementById("translateBtn").addEventListener("click", async () => {
-  const nlText = document.getElementById("nlInput").value.trim();
-  const translationOutput = document.getElementById("translationOutput");
-  
   if (!nlText) {
     translationOutput.innerHTML = '<p style="color: #ff6b6b;">Écrivez une description en français avant de traduire.</p>';
     return;
   }
-  
+
+  translationOutput.innerHTML = '<p style="opacity: 0.9; margin: 0;">Traduction en cours...</p>';
+
   try {
     const response = await fetch("/api/nl2sql", {
       method: "POST",
@@ -353,27 +248,198 @@ document.getElementById("translateBtn").addEventListener("click", async () => {
       body: JSON.stringify({ text: nlText }),
     });
     const data = await response.json();
-    
+
     const statusClass = data.ok ? "status-ok" : "status-error";
     const icon = data.ok ? "✓" : "✗";
-    
+
     let html = `<div class="status-banner ${statusClass}">
       <strong>${icon} Traduction</strong>
       <p>${data.message}</p>
     </div>`;
-    
+
     if (data.sql) {
       html += `<div class="section">
         <h4>📝 Requête générée</h4>
         <pre style="background: rgba(0,0,0,0.3); padding: 10px; border-radius: 6px; margin: 0; color: #48d2c2;">${data.sql}</pre>
       </div>`;
     }
-    
+
     translationOutput.innerHTML = html;
   } catch (error) {
     translationOutput.innerHTML = `<p style="color: #ff6b6b;">Erreur: ${error.message}</p>`;
   }
-});
+};
+
+const normalizeSqlSpeech = (rawText) => {
+  let text = (rawText || "").toLowerCase().trim();
+
+  const replacements = [
+    [/\bselect\b/g, "SELECT"],
+    [/\bsélect\b|\bsélection\b|\bsélectionne\b/g, "SELECT"],
+    [/\bfrom\b|\bforme\b|\bde\b|\bdu\b|\bdes\b|\bprogramme\b/g, "FROM"],
+    [/\bwhere\b|\boù\b|\bquand\b|\bsynonyme\b|\bsi\b/g, "WHERE"],
+    [/\band\b|\bet\b/g, "AND"],
+    [/\bor\b|\bou\b/g, "OR"],
+    [/\buser\b/g, "users"],
+    [/\bnom\b/g, "name"],
+    [/\bâge\b|\bage\b/g, "age"],
+    [/\begal\b|\bégal\b/g, "="],
+    [/\bplus grand ou égal\b|\bsupérieur ou égal\b/g, ">="],
+    [/\bplus grand\b|\bsupérieur\b/g, ">"],
+    [/\bplus petit ou égal\b|\binférieur ou égal\b/g, "<="],
+    [/\bplus petit\b|\binférieur\b/g, "<"],
+  ];
+
+  replacements.forEach(([pattern, value]) => {
+    text = text.replace(pattern, value);
+  });
+
+  text = text
+    .replace(/\s*,\s*/g, ", ")
+    .replace(/\s*>=\s*/g, " >= ")
+    .replace(/\s*<=\s*/g, " <= ")
+    .replace(/\s*=\s*/g, " = ")
+    .replace(/\s*>\s*/g, " > ")
+    .replace(/\s*<\s*/g, " < ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!text.endsWith(";")) {
+    text += ";";
+  }
+
+  return text;
+};
+
+const activateVoiceRecognition = async (inputElement, onTranscript, lang = "fr-FR", mode = "generic") => {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  if (!SpeechRecognition) {
+    setStatus("Micro non supporté: utilisez Chrome/Edge", "error");
+    return;
+  }
+
+  if (!window.isSecureContext) {
+    setStatus("Micro bloqué: utilisez localhost ou HTTPS", "error");
+    return;
+  }
+
+  if (activeRecognition) {
+    activeRecognition.abort();
+    activeRecognition = null;
+  }
+
+  const hasPermission = await requestMicPermission();
+  if (!hasPermission) {
+    setStatus("Permission micro refusée", "error");
+    return;
+  }
+
+  let finalTranscript = "";
+  let hadResult = false;
+
+  try {
+    const recognition = new SpeechRecognition();
+    activeRecognition = recognition;
+
+    recognition.lang = lang;
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 3;
+    recognition.continuous = false;
+
+    setStatus("🎤 Dites votre phrase maintenant...");
+    inputElement.disabled = true;
+
+    recognition.onstart = () => {
+      setStatus("🎤 Écoute active...");
+    };
+
+    recognition.onresult = (event) => {
+      let interim = "";
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        const chunk = event.results[i][0]?.transcript || "";
+        if (event.results[i].isFinal) {
+          finalTranscript += `${chunk} `;
+          hadResult = true;
+        } else {
+          interim += chunk;
+        }
+      }
+
+      const text = `${finalTranscript}${interim}`.trim();
+      if (text) {
+        inputElement.value = text;
+      }
+    };
+
+    recognition.onerror = (event) => {
+      let message = "Erreur micro";
+      if (event.error === "not-allowed") message = "Autorisez le micro dans le navigateur";
+      if (event.error === "audio-capture") message = "Aucun micro détecté sur votre machine";
+      if (event.error === "no-speech") message = "Aucune voix détectée, recommencez";
+      if (event.error === "network") message = "Réseau indisponible pour la reconnaissance";
+      if (event.error === "aborted") message = "Écoute interrompue";
+      setStatus(message, "error");
+    };
+
+    recognition.onend = () => {
+      inputElement.disabled = false;
+
+      const transcript = finalTranscript.trim() || inputElement.value.trim();
+      if (transcript && hadResult) {
+        const processed = mode === "sql" ? normalizeSqlSpeech(transcript) : transcript;
+        inputElement.value = processed;
+        setStatus("✓ Voix détectée", "success");
+        onTranscript(processed);
+      } else if (!transcript) {
+        setStatus("Aucune voix comprise, recommencez", "error");
+      }
+
+      activeRecognition = null;
+    };
+
+    recognition.start();
+  } catch (error) {
+    inputElement.disabled = false;
+    activeRecognition = null;
+    setStatus(`Impossible de démarrer le micro: ${error.message}`, "error");
+  }
+};
+
+// Bouton Voice SQL
+const voiceBtnElement = document.getElementById("voiceBtn");
+if (voiceBtnElement && sqlInput) {
+  voiceBtnElement.addEventListener("click", () => {
+    activateVoiceRecognition(
+      sqlInput,
+      () => {
+        const analyzeBtn = document.getElementById("analyzeBtn");
+        if (analyzeBtn) analyzeBtn.click();
+      },
+      "en-US",
+      "sql"
+    );
+  });
+}
+
+// Bouton Voice Français + traduction automatique
+const voiceFrBtnElement = document.getElementById("voiceFrBtn");
+if (voiceFrBtnElement && nlInput) {
+  voiceFrBtnElement.addEventListener("click", () => {
+    activateVoiceRecognition(
+      nlInput,
+      () => {
+        translateNaturalLanguage();
+      },
+      "fr-FR"
+    );
+  });
+}
+
+// ========== NL TO SQL TRANSLATION ==========
+if (translateBtn) {
+  translateBtn.addEventListener("click", translateNaturalLanguage);
+}
 
 // ========== FLOATING CHATBOT SECTION ==========
 const floatingChatBtn = document.getElementById("floatingChatBtn");
